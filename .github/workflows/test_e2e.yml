@@ -1,0 +1,52 @@
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  run_cognix_test:
+    name: Test running the Cognix agent
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Run Cognix
+        uses: ./.
+        id: cognix
+        with:
+          cognix_channel: preview
+          prompt: Say hello
+          cognix_api_key: ${{ secrets.COGNIX_API_KEY }}
+
+      - name: Verify output
+        env:
+          AGENT_OUTPUT: ${{ steps.cognix.outputs.agent_output }}
+        run: |
+          if [[ -z "$AGENT_OUTPUT" ]]; then
+            echo "Cognix produced no output"
+            exit 1
+          fi
+
+      - name: Run Cognix with skill from repository
+        uses: ./.
+        id: cognix-skill
+        with:
+          cognix_channel: preview
+          skill: 'test-skill'
+          cognix_api_key: ${{ secrets.COGNIX_API_KEY }}
+
+      - name: Verify skill output
+        env:
+          SKILL_OUTPUT: ${{ steps.cognix-skill.outputs.agent_output }}
+        run: |
+          if [[ -z "$SKILL_OUTPUT" ]]; then
+            echo "Cognix skill produced no output"
+            exit 1
+          fi
+          if [[ "$SKILL_OUTPUT" != *"GitHub Action skill test successful"* ]]; then
+            echo "Skill output did not contain expected message"
+            echo "Skill output: $SKILL_OUTPUT"
+            exit 1
+          fi
